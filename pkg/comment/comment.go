@@ -15,17 +15,24 @@ const (
 	Reaction
 )
 
+// CommentExtensionNumber defines the type of comment extension
 type CommentExtensionNumber int
 
 const (
+	// CommentExtIPAddr represents the remote IP address of the comment author
 	CommentExtIPAddr CommentExtensionNumber = iota
+	// CommentExtCookie represents the cookie value from the HTTP request header
 	CommentExtCookie
+	// CommentExtUserAgent represents the User-Agent header value from the HTTP request
 	CommentExtUserAgent
+	// CommentExtXForwardedFor represents the X-Forwarded-For header value from the HTTP request
+	CommentExtXForwardedFor
 )
 
+// CommentExtension contains additional metadata about a comment
 type CommentExtension struct {
-	Number CommentExtensionNumber
-	Value  string
+	Number CommentExtensionNumber // The type of extension (IP address, cookie, user agent, etc.)
+	Value  string                 // The actual value of the extension
 }
 
 type Comment struct {
