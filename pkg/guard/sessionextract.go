@@ -9,16 +9,17 @@ import (
 )
 
 type SessionExtractHandler struct {
-	next   http.Handler
-	signer *signhelper.Signer
+	next      http.Handler
+	signer    *signhelper.Signer
+	cookieKey string
 }
 
-func NewSessionExtractHandler(next http.Handler, signer *signhelper.Signer) *SessionExtractHandler {
-	return &SessionExtractHandler{next: next, signer: signer}
+func NewSessionExtractHandler(next http.Handler, signer *signhelper.Signer, cookieKey string) *SessionExtractHandler {
+	return &SessionExtractHandler{next: next, signer: signer, cookieKey: cookieKey}
 }
 
 func (h *SessionExtractHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	cookie, err := r.Cookie("token")
+	cookie, err := r.Cookie(h.cookieKey)
 	if err == nil {
 		claims, err := h.signer.VerifyForClaims(cookie.Value)
 		if err == nil {

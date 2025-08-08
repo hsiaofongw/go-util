@@ -41,14 +41,14 @@ func main() {
 	var commentHandler http.Handler
 	commentHandler = comment.NewCommentHandler(commentManager, validate)
 	commentHandler = guard.NewAdminGuard(commentHandler, adminUsername)
-	commentHandler = guard.NewSessionExtractHandler(commentHandler, signer)
+	commentHandler = guard.NewSessionExtractHandler(commentHandler, signer, consts.CookieKeyToken)
 
 	http.Handle("/comment", commentHandler)
 	accountsManager := auth.NewAccountsManager([]auth.Account{
 		{Username: adminUsername, Password: adminPassword},
 	})
 
-	http.Handle("/auth/whoami", guard.NewSessionExtractHandler(auth.NewWhoamiHandler(), signer))
+	http.Handle("/auth/whoami", guard.NewSessionExtractHandler(auth.NewWhoamiHandler(), signer, consts.CookieKeyToken))
 	http.Handle("/auth/basic", auth.NewBasicAuthHandler(auth.BasicAuthGuardConfiguration{
 		AccountsManager: accountsManager,
 		Signer:          signer,
