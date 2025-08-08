@@ -82,9 +82,9 @@ type CommentManager struct {
 
 // CommentCreatePayload contains data for comment creation
 type CommentCreatePayload struct {
-	TopicID       string             `json:"topic_id"`
-	Content       string             `json:"content"`
-	Author        string             `json:"author"`
+	TopicID       string             `json:"topic_id" validate:"required"`
+	Content       string             `json:"content" validate:"required"`
+	Author        string             `json:"author" validate:"required"`
 	AuthorEmail   string             `json:"author_email"`
 	AuthorWebsite string             `json:"author_website"`
 	CommentType   CommentType        `json:"comment_type"`

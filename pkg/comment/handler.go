@@ -5,14 +5,16 @@ import (
 	"net/http"
 
 	"example.com/goecho/pkg/util"
+	"github.com/go-playground/validator/v10"
 )
 
 type CommentHandler struct {
 	commentManager *CommentManager
+	validate       *validator.Validate
 }
 
-func NewCommentHandler(commentManager *CommentManager) *CommentHandler {
-	return &CommentHandler{commentManager: commentManager}
+func NewCommentHandler(commentManager *CommentManager, validate *validator.Validate) *CommentHandler {
+	return &CommentHandler{commentManager: commentManager, validate: validate}
 }
 
 const defaultLimit = 10
@@ -25,13 +27,24 @@ func (h *CommentHandler) HandleComment(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		if err := h.validate.Struct(payload); err != nil {
+			util.RespondError(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+
 		comment, err := h.commentManager.CreateComment(payload)
 		if err != nil {
 			util.RespondError(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 
-		util.RespondSuccess(w, comment)
+		respose := struct {
+			Id string `json:"comment_id"`
+		}{
+			Id: comment.ID,
+		}
+
+		util.RespondSuccess(w, respose)
 	} else if r.Method == http.MethodGet {
 		topicId := r.URL.Query().Get("topicId")
 		offset := util.GetNum(r.URL.Query().Get("offset"))
