@@ -15,11 +15,13 @@ import (
 )
 
 type GithubOAuthHandler struct {
-	clientID     string
-	clientSecret string
-	redirectBase string
-	redirectPath string
-	signer       *signhelper.Signer
+	clientID        string
+	clientSecret    string
+	redirectBase    string
+	redirectPath    string
+	signer          *signhelper.Signer
+	scopes          []string
+	loginPathSuffix string
 }
 
 type GithubAccessTokenResponse struct {
@@ -37,13 +39,15 @@ type GithubProfileAPIResponse struct {
 	Bio       *string `json:"bio,omitempty"`
 }
 
-func NewGithubOAuthHandler(clientID, clientSecret, redirectBase, redirectPath string, signer *signhelper.Signer) *GithubOAuthHandler {
+func NewGithubOAuthHandler(clientID, clientSecret, redirectBase, redirectPath string, signer *signhelper.Signer, scopes []string, loginPathSuffix string) *GithubOAuthHandler {
 	return &GithubOAuthHandler{
-		clientID:     clientID,
-		clientSecret: clientSecret,
-		redirectBase: redirectBase,
-		redirectPath: redirectPath,
-		signer:       signer,
+		clientID:        clientID,
+		clientSecret:    clientSecret,
+		redirectBase:    redirectBase,
+		redirectPath:    redirectPath,
+		signer:          signer,
+		scopes:          scopes,
+		loginPathSuffix: loginPathSuffix,
 	}
 }
 
@@ -81,11 +85,11 @@ func (h *GithubOAuthHandler) verifyOnetimeNonce(token string) (bool, error) {
 
 func (h *GithubOAuthHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	log.Println(r.URL.Path)
-	if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/login/oauth/authorize") {
+	if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, h.loginPathSuffix) {
 		searchParams := url.Values{}
 		searchParams.Set("client_id", h.clientID)
 		searchParams.Set("redirect_uri", h.redirectBase+h.redirectPath)
-		searchParams.Set("scope", "user:read")
+		searchParams.Set("scope", strings.Join(h.scopes, ", "))
 		searchParams.Set("state", h.getOnetimeNonce())
 		searchParams.Set("allow_signup", "true")
 
