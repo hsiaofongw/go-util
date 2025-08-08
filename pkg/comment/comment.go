@@ -82,19 +82,19 @@ type CommentManager struct {
 
 // CommentCreatePayload contains data for comment creation
 type CommentCreatePayload struct {
-	TopicID       string
-	Content       string
-	Author        string
-	AuthorEmail   string
-	AuthorWebsite string
-	CommentType   CommentType
-	Extensions    []CommentExtension
+	TopicID       string             `json:"topic_id"`
+	Content       string             `json:"content"`
+	Author        string             `json:"author"`
+	AuthorEmail   string             `json:"author_email"`
+	AuthorWebsite string             `json:"author_website"`
+	CommentType   CommentType        `json:"comment_type"`
+	Extensions    []CommentExtension `json:"extensions"`
 }
 
 type CommentListPayload struct {
-	TopicID string
-	Offset  int
-	Limit   int
+	TopicID string `json:"topic_id"`
+	Offset  int    `json:"offset"`
+	Limit   int    `json:"limit"`
 }
 
 // CommentDeletePayload contains data for comment deletion
@@ -161,7 +161,13 @@ func NewCommentManager() *CommentManager {
 							return sortedComments[i].CreatedAt > sortedComments[j].CreatedAt
 						})
 
-						slicedComments := sortedComments[payload.Offset : payload.Offset+payload.Limit]
+						sliceStart := payload.Offset
+						sliceEnd := payload.Offset + payload.Limit
+						if sliceEnd > len(sortedComments) {
+							sliceEnd = len(sortedComments)
+						}
+
+						slicedComments := sortedComments[sliceStart:sliceEnd]
 
 						commentReq.RespCh <- &CommentManagerResponse{
 							Error: nil,
