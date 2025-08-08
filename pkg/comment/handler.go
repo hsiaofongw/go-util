@@ -3,6 +3,8 @@ package comment
 import (
 	"encoding/json"
 	"net/http"
+
+	"example.com/goecho/pkg/util"
 )
 
 type CommentHandler struct {
@@ -17,19 +19,18 @@ func (h *CommentHandler) HandleComment(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		payload := new(CommentCreatePayload)
 		if err := json.NewDecoder(r.Body).Decode(payload); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
+			util.RespondError(w, err.Error(), http.StatusBadRequest)
 			return
 		}
 
 		comment, err := h.commentManager.CreateComment(payload)
 		if err != nil {
-			w.WriteHeader(http.StatusInternalServerError)
+			util.RespondError(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 
-		w.WriteHeader(http.StatusCreated)
-		json.NewEncoder(w).Encode(comment)
+		util.RespondSuccess(w, comment)
 	} else {
-		w.WriteHeader(http.StatusMethodNotAllowed)
+		util.RespondError(w, "Method not allowed", http.StatusMethodNotAllowed)
 	}
 }
