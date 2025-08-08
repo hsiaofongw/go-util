@@ -57,7 +57,7 @@ func (h *CommentHandler) HandleComment(w http.ResponseWriter, r *http.Request) {
 
 		util.RespondSuccess(w, respose)
 	} else if r.Method == http.MethodGet {
-		topicId := r.URL.Query().Get("topicId")
+		topicId := r.URL.Query().Get("topicid")
 		offset := util.GetNum(r.URL.Query().Get("offset"))
 		limit := util.GetNum(r.URL.Query().Get("limit"))
 
@@ -93,6 +93,23 @@ func (h *CommentHandler) HandleComment(w http.ResponseWriter, r *http.Request) {
 		}
 
 		util.RespondSuccess(w, commentExcerpts)
+	} else if r.Method == http.MethodDelete {
+		commentId := r.URL.Query().Get("commentid")
+		if commentId == "" {
+			util.RespondError(w, "commentid is required", http.StatusBadRequest)
+			return
+		}
+
+		payload := new(CommentDeletePayload)
+		payload.ID = commentId
+
+		err := h.commentManager.DeleteComment(payload)
+		if err != nil {
+			util.RespondError(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		util.RespondSuccess(w, nil)
 	} else {
 		util.RespondError(w, "Method not allowed", http.StatusMethodNotAllowed)
 	}
