@@ -20,7 +20,7 @@ func NewSessionExtractHandler(next http.Handler, signer *signhelper.Signer) *Ses
 func (h *SessionExtractHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie("token")
 	if err == nil {
-		claims, err := h.signer.VerifyWithUsername(cookie.Value)
+		claims, err := h.signer.VerifyForClaims(cookie.Value)
 		if err == nil {
 			ctx := context.WithValue(r.Context(), consts.ContextKeyUsername, claims[consts.ClaimKeyUsername])
 			h.next.ServeHTTP(w, r.WithContext(ctx))

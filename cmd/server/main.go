@@ -18,6 +18,11 @@ const adminUsername = "admin"
 const adminPassword = "123456"
 const adminSecret = "secret"
 
+const githubClientID = "Ov23li5n0Zo05jb8xMwn"
+const githubClientSecret = "9496c163f18b8de042ad83f7965df0015bf67a23"
+const githubRedirectBase = "http://127.0.0.1:8083"
+const githubRedirectPath = "/auth/oauth/github/callback"
+
 func main() {
 	validate = validator.New(validator.WithRequiredStructEnabled())
 	signer := signhelper.NewSigner([]byte(adminSecret))
@@ -33,8 +38,11 @@ func main() {
 		{Username: adminUsername, Password: adminPassword},
 	})
 
-	http.Handle("/auth/basic", auth.NewBasicAuthHandler(accountsManager, signer, consts.CookieKeyToken))
 	http.Handle("/auth/whoami", guard.NewSessionExtractHandler(auth.NewWhoamiHandler(), signer))
+	http.Handle("/auth/basic", auth.NewBasicAuthHandler(accountsManager, signer, consts.CookieKeyToken))
+	http.Handle("/auth/oauth/github/", auth.NewGithubOAuthHandler(githubClientID, githubClientSecret, githubRedirectBase, githubRedirectPath, signer))
 
-	http.ListenAndServe(":8083", nil)
+	if err := http.ListenAndServe(":8083", nil); err != nil {
+		panic(err)
+	}
 }

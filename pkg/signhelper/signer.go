@@ -33,7 +33,7 @@ func (s *Signer) SignWithClaims(claims map[string]string) (string, error) {
 	return token.SignedString(s.secret)
 }
 
-func (s *Signer) VerifyWithUsername(tokenString string) (jwt.MapClaims, error) {
+func (s *Signer) VerifyForClaims(tokenString string) (jwt.MapClaims, error) {
 
 	hmacSampleSecret := s.secret
 
