@@ -3,6 +3,7 @@ package comment
 import (
 	"errors"
 	"log"
+	"sort"
 	"time"
 
 	"github.com/google/uuid"
@@ -147,15 +148,24 @@ func NewCommentManager() *CommentManager {
 
 				case CommentList:
 					if payload, ok := commentReq.Payload.(*CommentListPayload); ok {
-						comments := make([]*Comment, 0)
+						topicComments := make([]*Comment, 0)
 						for _, comment := range cm.privateStore {
 							if payload.TopicID == "" || comment.TopicID == payload.TopicID {
-								comments = append(comments, comment)
+								topicComments = append(topicComments, comment)
 							}
 						}
+
+						sortedComments := make([]*Comment, 0)
+						sortedComments = append(sortedComments, topicComments...)
+						sort.Slice(sortedComments, func(i, j int) bool {
+							return sortedComments[i].CreatedAt > sortedComments[j].CreatedAt
+						})
+
+						slicedComments := sortedComments[payload.Offset : payload.Offset+payload.Limit]
+
 						commentReq.RespCh <- &CommentManagerResponse{
 							Error: nil,
-							Data:  comments,
+							Data:  slicedComments,
 						}
 					} else {
 						commentReq.RespCh <- &CommentManagerResponse{
