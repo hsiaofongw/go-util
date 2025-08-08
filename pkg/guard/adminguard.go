@@ -2,20 +2,19 @@ package guard
 
 import (
 	"net/http"
-	"strings"
 
+	"example.com/goecho/pkg/auth"
 	"example.com/goecho/pkg/util"
 )
 
 type AdminGuard struct {
-	next http.Handler
+	next          http.Handler
+	adminUsername string
 }
 
-func NewAdminGuard(next http.Handler) *AdminGuard {
-	return &AdminGuard{next: next}
+func NewAdminGuard(next http.Handler, adminUsername string) *AdminGuard {
+	return &AdminGuard{next: next, adminUsername: adminUsername}
 }
-
-const roleField = "X-RBAC-Role"
 
 func (g *AdminGuard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodDelete {
@@ -23,17 +22,13 @@ func (g *AdminGuard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	role := r.Header.Get(roleField)
-	if role == "" {
-		role = r.Header.Get(strings.ToLower(roleField))
-	}
-
-	if role == "" {
+	username := r.Context().Value(ContextKey(auth.ClaimKeyUsername))
+	if username == nil {
 		util.RespondError(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
 
-	if role != "admin" {
+	if username != g.adminUsername {
 		util.RespondError(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
