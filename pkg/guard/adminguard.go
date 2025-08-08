@@ -3,7 +3,7 @@ package guard
 import (
 	"net/http"
 
-	"example.com/goecho/pkg/auth"
+	"example.com/goecho/pkg/consts"
 	"example.com/goecho/pkg/util"
 )
 
@@ -22,7 +22,7 @@ func (g *AdminGuard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	username := r.Context().Value(ContextKey(auth.ClaimKeyUsername))
+	username := r.Context().Value(consts.ContextKeyUsername)
 	if username == nil {
 		util.RespondError(w, "Unauthorized", http.StatusUnauthorized)
 		return

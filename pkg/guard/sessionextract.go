@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"example.com/goecho/pkg/auth"
+	"example.com/goecho/pkg/consts"
 	"example.com/goecho/pkg/signhelper"
 )
 
@@ -17,14 +17,12 @@ func NewSessionExtractHandler(next http.Handler, signer *signhelper.Signer) *Ses
 	return &SessionExtractHandler{next: next, signer: signer}
 }
 
-type ContextKey string
-
 func (h *SessionExtractHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie("token")
 	if err == nil {
 		claims, err := h.signer.VerifyWithUsername(cookie.Value)
 		if err == nil {
-			ctx := context.WithValue(r.Context(), ContextKey(auth.ClaimKeyUsername), claims[auth.ClaimKeyUsername])
+			ctx := context.WithValue(r.Context(), consts.ContextKeyUsername, claims[consts.ClaimKeyUsername])
 			h.next.ServeHTTP(w, r.WithContext(ctx))
 			return
 		}
