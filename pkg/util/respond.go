@@ -5,15 +5,9 @@ import (
 	"net/http"
 )
 
-func RespondWithSetCookie(w http.ResponseWriter, cookie *http.Cookie, httpStatus int, data interface{}) {
-	http.SetCookie(w, cookie)
-	w.WriteHeader(httpStatus)
-	response := map[string]interface{}{
-		"success": true,
-		"data":    data,
-	}
-
-	json.NewEncoder(w).Encode(response)
+func RespondWithBasicAuth(w http.ResponseWriter, realm string) {
+	w.Header().Set("WWW-Authenticate", "Basic realm=\""+realm+"\"")
+	http.Error(w, "Unauthorized", http.StatusUnauthorized)
 }
 
 // RespondSuccess sends a successful JSON response with the given data

@@ -30,6 +30,9 @@ type BasicAuthHandler struct {
 	accountsManager *AccountsManager
 	signer          *signhelper.Signer
 	cookieKey       string
+
+	redirectUrl         *string
+	getValidRedirectURL func(r *http.Request) *string
 }
 
 type Account struct {
@@ -37,8 +40,15 @@ type Account struct {
 	Password string
 }
 
-func NewBasicAuthHandler(accountsManager *AccountsManager, signer *signhelper.Signer, cookieKey string) *BasicAuthHandler {
-	return &BasicAuthHandler{accountsManager: accountsManager, signer: signer, cookieKey: cookieKey}
+type BasicAuthGuardConfiguration struct {
+	AccountsManager *AccountsManager
+	Signer          *signhelper.Signer
+	CookieKey       string
+	RedirectUrl     *string
+}
+
+func NewBasicAuthHandler(config BasicAuthGuardConfiguration) *BasicAuthHandler {
+	return &BasicAuthHandler{accountsManager: config.AccountsManager, signer: config.Signer, cookieKey: config.CookieKey, redirectUrl: config.RedirectUrl}
 }
 
 const ClaimKeyUsername = "username"
@@ -46,13 +56,13 @@ const ClaimKeyUsername = "username"
 func (h *BasicAuthHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	username, password, ok := r.BasicAuth()
 	if !ok {
-		util.RespondError(w, "Unauthorized", http.StatusUnauthorized)
+		util.RespondWithBasicAuth(w, "Restricted")
 		return
 	}
 
 	account := h.accountsManager.GetAccount(username, password)
 	if account == nil {
-		util.RespondError(w, "Unauthorized", http.StatusUnauthorized)
+		util.RespondWithBasicAuth(w, "Restricted")
 		return
 	}
 
@@ -62,7 +72,7 @@ func (h *BasicAuthHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	token, err := h.signer.SignWithClaims(claims)
 	if err != nil {
-		util.RespondError(w, "Unauthorized", http.StatusUnauthorized)
+		util.RespondWithBasicAuth(w, "Restricted")
 		return
 	}
 
@@ -72,5 +82,17 @@ func (h *BasicAuthHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Path:  "/",
 	}
 
-	util.RespondWithSetCookie(w, cookie, http.StatusOK, claims)
+	http.SetCookie(w, cookie)
+
+	redirectUrl := ""
+	if h.redirectUrl != nil {
+		redirectUrl = *h.redirectUrl
+	}
+
+	if redirectUrl == "" {
+		util.RespondSuccess(w, claims)
+		return
+	}
+
+	http.Redirect(w, r, redirectUrl, http.StatusTemporaryRedirect)
 }

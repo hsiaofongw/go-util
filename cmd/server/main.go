@@ -24,10 +24,16 @@ const githubRedirectBase = "http://127.0.0.1:8083"
 const githubRedirectPath = "/auth/oauth/github/callback"
 const githubLoginPathSuffix = "/login/oauth/authorize"
 
+var defaultRedirectURL = "http://localhost:8083/auth/whoami"
+
+var validOrigins []string
+
 var githubScopes []string
 
 func main() {
 	githubScopes = []string{"read:user", "user:email"}
+	validOrigins = []string{"http://127.0.0.1:8083", "http://localhost:8083"}
+
 	validate = validator.New(validator.WithRequiredStructEnabled())
 	signer := signhelper.NewSigner([]byte(adminSecret))
 
@@ -43,7 +49,12 @@ func main() {
 	})
 
 	http.Handle("/auth/whoami", guard.NewSessionExtractHandler(auth.NewWhoamiHandler(), signer))
-	http.Handle("/auth/basic", auth.NewBasicAuthHandler(accountsManager, signer, consts.CookieKeyToken))
+	http.Handle("/auth/basic", auth.NewBasicAuthHandler(auth.BasicAuthGuardConfiguration{
+		AccountsManager: accountsManager,
+		Signer:          signer,
+		CookieKey:       consts.CookieKeyToken,
+		RedirectUrl:     &defaultRedirectURL,
+	}))
 
 	if err := http.ListenAndServe(":8083", nil); err != nil {
 		panic(err)
