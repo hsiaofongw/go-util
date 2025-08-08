@@ -27,6 +27,8 @@ const (
 	CommentExtUserAgent
 	// CommentExtXForwardedFor represents the X-Forwarded-For header value from the HTTP request
 	CommentExtXForwardedFor
+	// CommentExtReplyCommentID represents the ID of the comment that is being replied to
+	CommentExtReplyCommentID
 )
 
 // CommentExtension contains additional metadata about a comment
