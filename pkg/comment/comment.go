@@ -41,7 +41,7 @@ type Comment struct {
 	ID            string             `json:"id"`
 	TopicID       string             `json:"topic_id"`
 	Content       string             `json:"content"`
-	CreatedAt     string             `json:"created_at"`
+	CreatedAt     int64              `json:"created_at"`
 	Author        string             `json:"author"`
 	AuthorEmail   string             `json:"author_email"`
 	AuthorWebsite string             `json:"author_website"`
@@ -90,6 +90,12 @@ type CommentCreatePayload struct {
 	Extensions    []CommentExtension
 }
 
+type CommentListPayload struct {
+	TopicID string
+	Offset  int
+	Limit   int
+}
+
 // CommentDeletePayload contains data for comment deletion
 type CommentDeletePayload struct {
 	ID string
@@ -100,7 +106,7 @@ func (cm *CommentManager) createComment(payload *CommentCreatePayload) *Comment 
 	comment.ID = uuid.New().String()
 	comment.TopicID = payload.TopicID
 	comment.Content = payload.Content
-	comment.CreatedAt = time.Now().Format(time.RFC3339)
+	comment.CreatedAt = time.Now().UnixMilli()
 	comment.Author = payload.Author
 	comment.AuthorEmail = payload.AuthorEmail
 	comment.AuthorWebsite = payload.AuthorWebsite
@@ -140,13 +146,22 @@ func NewCommentManager() *CommentManager {
 					}
 
 				case CommentList:
-					comments := make([]*Comment, 0, len(cm.privateStore))
-					for _, comment := range cm.privateStore {
-						comments = append(comments, comment)
-					}
-					commentReq.RespCh <- &CommentManagerResponse{
-						Error: nil,
-						Data:  comments,
+					if payload, ok := commentReq.Payload.(*CommentListPayload); ok {
+						comments := make([]*Comment, 0)
+						for _, comment := range cm.privateStore {
+							if payload.TopicID == "" || comment.TopicID == payload.TopicID {
+								comments = append(comments, comment)
+							}
+						}
+						commentReq.RespCh <- &CommentManagerResponse{
+							Error: nil,
+							Data:  comments,
+						}
+					} else {
+						commentReq.RespCh <- &CommentManagerResponse{
+							Error: errors.New("invalid comment list payload"),
+							Data:  nil,
+						}
 					}
 
 				case CommentDelete:
@@ -197,9 +212,9 @@ func (cm *CommentManager) CreateComment(payload *CommentCreatePayload) (*Comment
 }
 
 // ListComments lists all comments
-func (cm *CommentManager) ListComments() ([]*Comment, error) {
+func (cm *CommentManager) ListComments(payload *CommentListPayload) ([]*Comment, error) {
 	req := new(CommentRequest)
-	req.Payload = nil
+	req.Payload = payload
 	req.RespCh = make(chan *CommentManagerResponse)
 	req.Type = CommentList
 
