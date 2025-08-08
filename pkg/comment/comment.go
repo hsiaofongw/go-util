@@ -15,15 +15,29 @@ const (
 	Reaction
 )
 
+type CommentExtensionNumber int
+
+const (
+	CommentExtIPAddr CommentExtensionNumber = iota
+	CommentExtCookie
+	CommentExtUserAgent
+)
+
+type CommentExtension struct {
+	Number CommentExtensionNumber
+	Value  string
+}
+
 type Comment struct {
-	ID            string      `json:"id"`
-	TopicID       string      `json:"topic_id"`
-	Content       string      `json:"content"`
-	CreatedAt     string      `json:"created_at"`
-	Author        string      `json:"author"`
-	AuthorEmail   string      `json:"author_email"`
-	AuthorWebsite string      `json:"author_website"`
-	Type          CommentType `json:"type"`
+	ID            string             `json:"id"`
+	TopicID       string             `json:"topic_id"`
+	Content       string             `json:"content"`
+	CreatedAt     string             `json:"created_at"`
+	Author        string             `json:"author"`
+	AuthorEmail   string             `json:"author_email"`
+	AuthorWebsite string             `json:"author_website"`
+	Type          CommentType        `json:"type"`
+	Extensions    []CommentExtension `json:"extensions"`
 }
 
 // CommentRequestType defines the type of comment request
@@ -64,6 +78,7 @@ type CommentCreatePayload struct {
 	AuthorEmail   string
 	AuthorWebsite string
 	CommentType   CommentType
+	Extensions    []CommentExtension
 }
 
 // CommentDeletePayload contains data for comment deletion
@@ -71,15 +86,17 @@ type CommentDeletePayload struct {
 	ID string
 }
 
-func (cm *CommentManager) createComment(content string, author string, authorEmail string, authorWebsite string, commentType CommentType) *Comment {
+func (cm *CommentManager) createComment(payload *CommentCreatePayload) *Comment {
 	comment := new(Comment)
 	comment.ID = uuid.New().String()
-	comment.Content = content
+	comment.TopicID = payload.TopicID
+	comment.Content = payload.Content
 	comment.CreatedAt = time.Now().Format(time.RFC3339)
-	comment.Author = author
-	comment.AuthorEmail = authorEmail
-	comment.AuthorWebsite = authorWebsite
-	comment.Type = commentType
+	comment.Author = payload.Author
+	comment.AuthorEmail = payload.AuthorEmail
+	comment.AuthorWebsite = payload.AuthorWebsite
+	comment.Type = payload.CommentType
+	comment.Extensions = payload.Extensions
 	return comment
 }
 
@@ -100,7 +117,7 @@ func NewCommentManager() *CommentManager {
 				switch commentReq.Type {
 				case CommentCreate:
 					if payload, ok := commentReq.Payload.(*CommentCreatePayload); ok {
-						comment := cm.createComment(payload.Content, payload.Author, payload.AuthorEmail, payload.AuthorWebsite, payload.CommentType)
+						comment := cm.createComment(payload)
 						cm.privateStore[comment.ID] = comment
 						commentReq.RespCh <- &CommentManagerResponse{
 							Error: nil,
