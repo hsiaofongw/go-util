@@ -1,9 +1,218 @@
 package comment
 
+import (
+	"errors"
+	"log"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type CommentType int
+
+const (
+	Text CommentType = iota
+	Reaction
+)
+
 type Comment struct {
-	ID        string `json:"id"`
-	TopicID   string `json:"topic_id"`
-	Content   string `json:"content"`
-	CreatedAt string `json:"created_at"`
-	UpdatedAt string `json:"updated_at"`
+	ID            string      `json:"id"`
+	TopicID       string      `json:"topic_id"`
+	Content       string      `json:"content"`
+	CreatedAt     string      `json:"created_at"`
+	Author        string      `json:"author"`
+	AuthorEmail   string      `json:"author_email"`
+	AuthorWebsite string      `json:"author_website"`
+	Type          CommentType `json:"type"`
+}
+
+// CommentRequestType defines the type of comment request
+type CommentRequestType int
+
+const (
+	CommentCreate CommentRequestType = iota
+	CommentList
+	CommentDelete
+)
+
+// CommentRequest represents a request to the comment manager
+type CommentRequest struct {
+	Type    CommentRequestType
+	Payload interface{}
+	RespCh  chan *CommentManagerResponse
+}
+
+// CommentManagerResponse represents a response from the comment manager
+type CommentManagerResponse struct {
+	Error error
+	Data  interface{}
+}
+
+// CommentManager handles comment management
+type CommentManager struct {
+	closeCh      chan struct{}
+	closed       bool
+	commentReqCh chan *CommentRequest
+	privateStore map[string]*Comment
+}
+
+// CommentCreatePayload contains data for comment creation
+type CommentCreatePayload struct {
+	TopicID       string
+	Content       string
+	Author        string
+	AuthorEmail   string
+	AuthorWebsite string
+	CommentType   CommentType
+}
+
+// CommentDeletePayload contains data for comment deletion
+type CommentDeletePayload struct {
+	ID string
+}
+
+func (cm *CommentManager) createComment(content string, author string, authorEmail string, authorWebsite string, commentType CommentType) *Comment {
+	comment := new(Comment)
+	comment.ID = uuid.New().String()
+	comment.Content = content
+	comment.CreatedAt = time.Now().Format(time.RFC3339)
+	comment.Author = author
+	comment.AuthorEmail = authorEmail
+	comment.AuthorWebsite = authorWebsite
+	comment.Type = commentType
+	return comment
+}
+
+// NewCommentManager creates a new comment manager instance
+func NewCommentManager() *CommentManager {
+	cm := new(CommentManager)
+	cm.closeCh = make(chan struct{})
+	cm.commentReqCh = make(chan *CommentRequest)
+	cm.closed = false
+	cm.privateStore = make(map[string]*Comment)
+	go func() {
+		for {
+			select {
+			case <-cm.closeCh:
+				log.Println("CommentManager closed")
+				return
+			case commentReq := <-cm.commentReqCh:
+				switch commentReq.Type {
+				case CommentCreate:
+					if payload, ok := commentReq.Payload.(*CommentCreatePayload); ok {
+						comment := cm.createComment(payload.Content, payload.Author, payload.AuthorEmail, payload.AuthorWebsite, payload.CommentType)
+						cm.privateStore[comment.ID] = comment
+						commentReq.RespCh <- &CommentManagerResponse{
+							Error: nil,
+							Data:  comment,
+						}
+					} else {
+						commentReq.RespCh <- &CommentManagerResponse{
+							Error: errors.New("invalid comment create payload"),
+							Data:  nil,
+						}
+					}
+
+				case CommentList:
+					comments := make([]*Comment, 0, len(cm.privateStore))
+					for _, comment := range cm.privateStore {
+						comments = append(comments, comment)
+					}
+					commentReq.RespCh <- &CommentManagerResponse{
+						Error: nil,
+						Data:  comments,
+					}
+
+				case CommentDelete:
+					if payload, ok := commentReq.Payload.(*CommentDeletePayload); ok {
+						if cm.privateStore[payload.ID] != nil {
+							delete(cm.privateStore, payload.ID)
+							commentReq.RespCh <- &CommentManagerResponse{
+								Error: nil,
+								Data:  nil,
+							}
+						} else {
+							commentReq.RespCh <- &CommentManagerResponse{
+								Error: errors.New("comment not found"),
+								Data:  nil,
+							}
+						}
+					} else {
+						commentReq.RespCh <- &CommentManagerResponse{
+							Error: errors.New("invalid comment delete payload"),
+							Data:  nil,
+						}
+					}
+				}
+			}
+		}
+	}()
+
+	return cm
+}
+
+// CreateComment creates a new comment
+func (cm *CommentManager) CreateComment(payload *CommentCreatePayload) (*Comment, error) {
+	req := new(CommentRequest)
+	req.Payload = payload
+	req.RespCh = make(chan *CommentManagerResponse)
+	req.Type = CommentCreate
+
+	go func() {
+		cm.commentReqCh <- req
+	}()
+
+	cmResp := <-req.RespCh
+	if cmResp.Error != nil {
+		return nil, cmResp.Error
+	}
+
+	return cmResp.Data.(*Comment), nil
+}
+
+// ListComments lists all comments
+func (cm *CommentManager) ListComments() ([]*Comment, error) {
+	req := new(CommentRequest)
+	req.Payload = nil
+	req.RespCh = make(chan *CommentManagerResponse)
+	req.Type = CommentList
+
+	go func() {
+		cm.commentReqCh <- req
+	}()
+
+	cmResp := <-req.RespCh
+	if cmResp.Error != nil {
+		return nil, cmResp.Error
+	}
+
+	return cmResp.Data.([]*Comment), nil
+}
+
+// DeleteComment deletes a comment
+func (cm *CommentManager) DeleteComment(payload *CommentDeletePayload) error {
+	req := new(CommentRequest)
+	req.Payload = payload
+	req.RespCh = make(chan *CommentManagerResponse)
+	req.Type = CommentDelete
+
+	go func() {
+		cm.commentReqCh <- req
+	}()
+
+	cmResp := <-req.RespCh
+	if cmResp.Error != nil {
+		return cmResp.Error
+	}
+
+	return nil
+}
+
+// Close closes the comment manager
+func (cm *CommentManager) Close() {
+	if cm.closed {
+		return
+	}
+	cm.closed = true
+	close(cm.closeCh)
 }
