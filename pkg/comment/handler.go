@@ -19,6 +19,17 @@ func NewCommentHandler(commentManager *CommentManager, validate *validator.Valid
 
 const defaultLimit = 10
 
+type commentExcerpt struct {
+	Id          string      `json:"id"`
+	TopicId     string      `json:"topic_id"`
+	Content     string      `json:"content"`
+	Author      string      `json:"author"`
+	Avatar      string      `json:"avatar"`
+	RedirectUrl string      `json:"redirect_url"`
+	CreatedAt   int64       `json:"created_at"`
+	Type        CommentType `json:"type"`
+}
+
 func (h *CommentHandler) HandleComment(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		payload := new(CommentCreatePayload)
@@ -67,7 +78,21 @@ func (h *CommentHandler) HandleComment(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		util.RespondSuccess(w, comments)
+		commentExcerpts := make([]commentExcerpt, 0)
+		for _, comment := range comments {
+			commentExcerpts = append(commentExcerpts, commentExcerpt{
+				Id:          comment.ID,
+				TopicId:     comment.TopicID,
+				Content:     comment.Content,
+				Author:      comment.Author,
+				Avatar:      "",
+				RedirectUrl: "",
+				CreatedAt:   comment.CreatedAt,
+				Type:        comment.Type,
+			})
+		}
+
+		util.RespondSuccess(w, commentExcerpts)
 	} else {
 		util.RespondError(w, "Method not allowed", http.StatusMethodNotAllowed)
 	}
