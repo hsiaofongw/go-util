@@ -30,7 +30,7 @@ type commentExcerpt struct {
 	Type        CommentType `json:"type"`
 }
 
-func (h *CommentHandler) HandleComment(w http.ResponseWriter, r *http.Request) {
+func (h *CommentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		payload := new(CommentCreatePayload)
 		if err := json.NewDecoder(r.Body).Decode(payload); err != nil {

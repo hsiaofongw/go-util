@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"example.com/goecho/pkg/comment"
+	"example.com/goecho/pkg/guard"
 	"github.com/go-playground/validator/v10"
 )
 
@@ -15,7 +16,7 @@ func main() {
 
 	commentManager := comment.NewCommentManager()
 	commentHandler := comment.NewCommentHandler(commentManager, validate)
-	http.HandleFunc("/comment", commentHandler.HandleComment)
+	http.Handle("/comment", guard.NewAdminGuard(commentHandler))
 
 	http.ListenAndServe(":8083", nil)
 }
