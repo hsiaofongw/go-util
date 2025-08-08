@@ -5,6 +5,7 @@ import (
 
 	"example.com/goecho/pkg/auth"
 	"example.com/goecho/pkg/comment"
+	"example.com/goecho/pkg/consts"
 	"example.com/goecho/pkg/guard"
 	"example.com/goecho/pkg/signhelper"
 	"github.com/go-playground/validator/v10"
@@ -32,7 +33,7 @@ func main() {
 		{Username: adminUsername, Password: adminPassword},
 	})
 
-	http.Handle("/auth/basic", auth.NewBasicAuthHandler(accountsManager, signer))
+	http.Handle("/auth/basic", auth.NewBasicAuthHandler(accountsManager, signer, consts.CookieKeyToken))
 	http.Handle("/auth/whoami", guard.NewSessionExtractHandler(auth.NewWhoamiHandler(), signer))
 
 	http.ListenAndServe(":8083", nil)

@@ -29,6 +29,7 @@ func (m *AccountsManager) GetAccount(username string, password string) *Account 
 type BasicAuthHandler struct {
 	accountsManager *AccountsManager
 	signer          *signhelper.Signer
+	cookieKey       string
 }
 
 type Account struct {
@@ -36,8 +37,8 @@ type Account struct {
 	Password string
 }
 
-func NewBasicAuthHandler(accountsManager *AccountsManager, signer *signhelper.Signer) *BasicAuthHandler {
-	return &BasicAuthHandler{accountsManager: accountsManager, signer: signer}
+func NewBasicAuthHandler(accountsManager *AccountsManager, signer *signhelper.Signer, cookieKey string) *BasicAuthHandler {
+	return &BasicAuthHandler{accountsManager: accountsManager, signer: signer, cookieKey: cookieKey}
 }
 
 const ClaimKeyUsername = "username"
@@ -66,7 +67,7 @@ func (h *BasicAuthHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cookie := &http.Cookie{
-		Name:  "token",
+		Name:  h.cookieKey,
 		Value: token,
 		Path:  "/",
 	}

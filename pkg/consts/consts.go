@@ -9,3 +9,7 @@ const (
 const (
 	ClaimKeyUsername = "username"
 )
+
+const (
+	CookieKeyToken = "token"
+)
