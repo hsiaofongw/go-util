@@ -44,7 +44,6 @@ func main() {
 
 	http.Handle("/auth/whoami", guard.NewSessionExtractHandler(auth.NewWhoamiHandler(), signer))
 	http.Handle("/auth/basic", auth.NewBasicAuthHandler(accountsManager, signer, consts.CookieKeyToken))
-	http.Handle("/auth/oauth/github/", auth.NewGithubOAuthHandler(githubClientID, githubClientSecret, githubRedirectBase, githubRedirectPath, signer, githubScopes, githubLoginPathSuffix))
 
 	if err := http.ListenAndServe(":8083", nil); err != nil {
 		panic(err)

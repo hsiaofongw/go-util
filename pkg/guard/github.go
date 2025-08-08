@@ -1,6 +1,7 @@
-package auth
+package guard
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -10,11 +11,22 @@ import (
 	"strings"
 	"time"
 
+	"example.com/goecho/pkg/consts"
 	"example.com/goecho/pkg/signhelper"
 	"example.com/goecho/pkg/util"
 )
 
-type GithubOAuthHandler struct {
+type GithubOAuthGuardConfiguration struct {
+	ClientID        string
+	ClientSecret    string
+	RedirectBase    string
+	RedirectPath    string
+	Signer          *signhelper.Signer
+	Scopes          []string
+	LoginPathSuffix string
+}
+
+type GithubOAuthGuard struct {
 	clientID        string
 	clientSecret    string
 	redirectBase    string
@@ -22,6 +34,7 @@ type GithubOAuthHandler struct {
 	signer          *signhelper.Signer
 	scopes          []string
 	loginPathSuffix string
+	next            http.Handler
 }
 
 type GithubAccessTokenResponse struct {
@@ -39,19 +52,20 @@ type GithubProfileAPIResponse struct {
 	Bio       *string `json:"bio,omitempty"`
 }
 
-func NewGithubOAuthHandler(clientID, clientSecret, redirectBase, redirectPath string, signer *signhelper.Signer, scopes []string, loginPathSuffix string) *GithubOAuthHandler {
-	return &GithubOAuthHandler{
-		clientID:        clientID,
-		clientSecret:    clientSecret,
-		redirectBase:    redirectBase,
-		redirectPath:    redirectPath,
-		signer:          signer,
-		scopes:          scopes,
-		loginPathSuffix: loginPathSuffix,
+func NewGithubOAuthGuard(next http.Handler, config GithubOAuthGuardConfiguration) *GithubOAuthGuard {
+	return &GithubOAuthGuard{
+		clientID:        config.ClientID,
+		clientSecret:    config.ClientSecret,
+		redirectBase:    config.RedirectBase,
+		redirectPath:    config.RedirectPath,
+		signer:          config.Signer,
+		scopes:          config.Scopes,
+		loginPathSuffix: config.LoginPathSuffix,
+		next:            next,
 	}
 }
 
-func (h *GithubOAuthHandler) getOnetimeNonce() string {
+func (h *GithubOAuthGuard) getOnetimeNonce() string {
 	now := time.Now().Unix()
 	claims := map[string]string{
 		"timestamp": strconv.FormatInt(now, 10),
@@ -63,7 +77,7 @@ func (h *GithubOAuthHandler) getOnetimeNonce() string {
 	return token
 }
 
-func (h *GithubOAuthHandler) verifyOnetimeNonce(token string) (bool, error) {
+func (h *GithubOAuthGuard) verifyOnetimeNonce(token string) (bool, error) {
 	claims, err := h.signer.VerifyForClaims(token)
 	if err != nil {
 		return false, err
@@ -83,7 +97,7 @@ func (h *GithubOAuthHandler) verifyOnetimeNonce(token string) (bool, error) {
 	}
 }
 
-func (h *GithubOAuthHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (h *GithubOAuthGuard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	log.Println(r.URL.Path)
 	if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, h.loginPathSuffix) {
 		searchParams := url.Values{}
@@ -145,13 +159,19 @@ func (h *GithubOAuthHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			util.RespondError(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+
 		profileRespObj := new(GithubProfileAPIResponse)
 		err = json.NewDecoder(resp.Body).Decode(profileRespObj)
 		if err != nil {
 			util.RespondError(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		util.RespondSuccess(w, profileRespObj)
+
+		ctx := context.WithValue(r.Context(), consts.ContextKeyGithubID, profileRespObj.ID)
+		ctx = context.WithValue(ctx, consts.ContextKeyGithubName, profileRespObj.Name)
+		ctx = context.WithValue(ctx, consts.ContextKeyGithubEmail, profileRespObj.Email)
+
+		h.next.ServeHTTP(w, r.WithContext(ctx))
 	} else {
 		util.RespondError(w, "Invalid request", http.StatusBadRequest)
 	}
