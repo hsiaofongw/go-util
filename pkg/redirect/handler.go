@@ -3,7 +3,7 @@ package redirect
 import (
 	"net/http"
 
-	"example.com/goecho/pkg/util"
+	"example.com/go-auth/pkg/util"
 )
 
 type RedirectHandler struct {

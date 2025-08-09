@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"example.com/goecho/pkg/util"
+	"example.com/go-auth/pkg/util"
 	"github.com/go-playground/validator/v10"
 )
 

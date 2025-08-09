@@ -1,4 +1,4 @@
-module example.com/goecho
+module example.com/go-auth
 
 go 1.21
 
