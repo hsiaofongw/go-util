@@ -1,0 +1,20 @@
+valid_origins:
+  - http://localhost:8080
+  - http://localhost:8081
+valid_host_ports:
+  - localhost:8080
+  - localhost:8081
+admin_user:
+  username: admin
+  password: "123456"
+admin_secret: "secret"
+github:
+  client_id: "Ov23li5n0Zo05jb8xMwn"
+  client_secret: "9496c163f18b8de042ad83f7965df0015bf67a23"
+  redirect_base: "http://127.0.0.1:8083"
+  redirect_path: "/auth/oauth/github/callback"
+  scopes:
+    - read:user
+    - user:email
+  login_path_suffix: "/login/oauth/authorize"
+bind: ":8083"
