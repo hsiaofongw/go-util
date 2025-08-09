@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"net/http"
 	"os"
 
@@ -140,14 +141,16 @@ func main() {
 	commentHandler = guard.NewAdminGuard(commentHandler, globalConfig.AdminUser.Username)
 	commentHandler = guard.NewSessionExtractHandler(commentHandler, signer, consts.CookieKeyToken)
 
-	http.Handle("/comment", commentHandler)
+	router := http.NewServeMux()
+
+	router.Handle("/comment", commentHandler)
 	accountsManager := auth.NewAccountsManager([]auth.Account{
 		{Username: globalConfig.AdminUser.Username, Password: globalConfig.AdminUser.Password},
 	})
 
 	var whoAmIHandler http.Handler
 	whoAmIHandler = guard.NewSessionExtractHandler(auth.NewWhoamiHandler(), signer, consts.CookieKeyToken)
-	http.Handle("/auth/whoami", whoAmIHandler)
+	router.Handle("/auth/whoami", whoAmIHandler)
 
 	var basicAuthHandler http.Handler
 	basicAuthHandler = whoAmIHandler
@@ -168,7 +171,7 @@ func main() {
 		AccountsManager: accountsManager,
 		SetCookie:       doSetCookie,
 	})
-	http.Handle("/auth/basic", basicAuthHandler)
+	router.Handle("/auth/basic", basicAuthHandler)
 
 	var githubLoginHandler http.Handler
 	githubLoginHandler = whoAmIHandler
@@ -183,9 +186,14 @@ func main() {
 		Signer:          signer,
 		LoginPathSuffix: globalConfig.Github.LoginPathSuffix,
 	})
-	http.Handle("/auth/oauth/github", githubLoginHandler)
+	router.Handle("/auth/oauth/github/", githubLoginHandler)
 
-	if err := http.ListenAndServe(globalConfig.Bind, nil); err != nil {
-		panic(err)
+	s := &http.Server{
+		Addr:    globalConfig.Bind,
+		Handler: guard.NewWithLog(router),
 	}
+
+	log.Printf("Starting server on %s\n", globalConfig.Bind)
+	log.Fatal(s.ListenAndServe())
+
 }
