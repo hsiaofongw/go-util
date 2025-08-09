@@ -68,7 +68,6 @@ func main() {
 	}
 
 	redirConf := redirect.RedirectHandlerConfiguration{
-		RedirectUrl:         &defaultRedirectURL,
 		GetValidRedirectURL: util.RedirectURLCheck(validOrigins, validHostPorts, redirExtractor),
 	}
 	basicAuthHandler = redirect.NewRedirectHandler(basicAuthHandler, redirConf)
