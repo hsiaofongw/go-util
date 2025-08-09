@@ -7,6 +7,7 @@ import (
 	"example.com/goecho/pkg/comment"
 	"example.com/goecho/pkg/consts"
 	"example.com/goecho/pkg/guard"
+	"example.com/goecho/pkg/redirect"
 	"example.com/goecho/pkg/signhelper"
 	"github.com/go-playground/validator/v10"
 )
@@ -48,13 +49,37 @@ func main() {
 		{Username: adminUsername, Password: adminPassword},
 	})
 
-	http.Handle("/auth/whoami", guard.NewSessionExtractHandler(auth.NewWhoamiHandler(), signer, consts.CookieKeyToken))
-	http.Handle("/auth/basic", auth.NewBasicAuthHandler(auth.BasicAuthGuardConfiguration{
+	var whoAmIHandler http.Handler
+	whoAmIHandler = guard.NewSessionExtractHandler(auth.NewWhoamiHandler(), signer, consts.CookieKeyToken)
+	http.Handle("/auth/whoami", whoAmIHandler)
+
+	var basicAuthHandler http.Handler
+	basicAuthHandler = whoAmIHandler
+	redirConf := redirect.RedirectHandlerConfiguration{
+		RedirectUrl: &defaultRedirectURL,
+		GetValidRedirectURL: func(r *http.Request) *string {
+			return nil
+		},
+	}
+	basicAuthHandler = redirect.NewRedirectHandler(redirConf, basicAuthHandler)
+	basicAuthHandler = auth.NewBasicAuthGuard(basicAuthHandler, auth.BasicAuthGuardConfiguration{
 		AccountsManager: accountsManager,
 		Signer:          signer,
 		CookieKey:       consts.CookieKeyToken,
-		RedirectUrl:     &defaultRedirectURL,
-	}))
+	})
+	http.Handle("/auth/basic", basicAuthHandler)
+
+	var githubLoginHandler http.Handler
+	githubLoginHandler = whoAmIHandler
+	githubLoginHandler = redirect.NewRedirectHandler(redirConf, githubLoginHandler)
+	githubLoginHandler = guard.NewGithubOAuthGuard(githubLoginHandler, guard.GithubOAuthGuardConfiguration{
+		ClientID:     githubClientID,
+		ClientSecret: githubClientSecret,
+		RedirectBase: githubRedirectBase,
+		RedirectPath: githubRedirectPath,
+		Scopes:       githubScopes,
+	})
+	http.Handle("/auth/oauth/github", githubLoginHandler)
 
 	if err := http.ListenAndServe(":8083", nil); err != nil {
 		panic(err)

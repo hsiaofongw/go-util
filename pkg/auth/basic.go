@@ -26,13 +26,11 @@ func (m *AccountsManager) GetAccount(username string, password string) *Account 
 	return nil
 }
 
-type BasicAuthHandler struct {
+type BasicAuthGuard struct {
 	accountsManager *AccountsManager
 	signer          *signhelper.Signer
 	cookieKey       string
-
-	redirectUrl         *string
-	getValidRedirectURL func(r *http.Request) *string
+	next            http.Handler
 }
 
 type Account struct {
@@ -44,16 +42,15 @@ type BasicAuthGuardConfiguration struct {
 	AccountsManager *AccountsManager
 	Signer          *signhelper.Signer
 	CookieKey       string
-	RedirectUrl     *string
 }
 
-func NewBasicAuthHandler(config BasicAuthGuardConfiguration) *BasicAuthHandler {
-	return &BasicAuthHandler{accountsManager: config.AccountsManager, signer: config.Signer, cookieKey: config.CookieKey, redirectUrl: config.RedirectUrl}
+func NewBasicAuthGuard(next http.Handler, config BasicAuthGuardConfiguration) *BasicAuthGuard {
+	return &BasicAuthGuard{accountsManager: config.AccountsManager, signer: config.Signer, cookieKey: config.CookieKey, next: next}
 }
 
 const ClaimKeyUsername = "username"
 
-func (h *BasicAuthHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (h *BasicAuthGuard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	username, password, ok := r.BasicAuth()
 	if !ok {
 		util.RespondWithBasicAuth(w, "Restricted")
@@ -84,15 +81,5 @@ func (h *BasicAuthHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	http.SetCookie(w, cookie)
 
-	redirectUrl := ""
-	if h.redirectUrl != nil {
-		redirectUrl = *h.redirectUrl
-	}
-
-	if redirectUrl == "" {
-		util.RespondSuccess(w, claims)
-		return
-	}
-
-	http.Redirect(w, r, redirectUrl, http.StatusTemporaryRedirect)
+	h.next.ServeHTTP(w, r)
 }
