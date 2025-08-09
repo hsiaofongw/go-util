@@ -1,10 +1,12 @@
 package auth
 
 import (
+	"context"
 	"net/http"
 
-	"example.com/goecho/pkg/signhelper"
+	"example.com/goecho/pkg/consts"
 	"example.com/goecho/pkg/util"
+	"github.com/golang-jwt/jwt/v5"
 )
 
 type AccountsManager struct {
@@ -28,9 +30,8 @@ func (m *AccountsManager) GetAccount(username string, password string) *Account 
 
 type BasicAuthGuard struct {
 	accountsManager *AccountsManager
-	signer          *signhelper.Signer
-	cookieKey       string
 	next            http.Handler
+	setCookie       func(w http.ResponseWriter, r *http.Request, claims jwt.MapClaims) error
 }
 
 type Account struct {
@@ -40,12 +41,11 @@ type Account struct {
 
 type BasicAuthGuardConfiguration struct {
 	AccountsManager *AccountsManager
-	Signer          *signhelper.Signer
-	CookieKey       string
+	SetCookie       func(w http.ResponseWriter, r *http.Request, claims jwt.MapClaims) error
 }
 
 func NewBasicAuthGuard(next http.Handler, config BasicAuthGuardConfiguration) *BasicAuthGuard {
-	return &BasicAuthGuard{accountsManager: config.AccountsManager, signer: config.Signer, cookieKey: config.CookieKey, next: next}
+	return &BasicAuthGuard{accountsManager: config.AccountsManager, setCookie: config.SetCookie, next: next}
 }
 
 const ClaimKeyUsername = "username"
@@ -63,23 +63,18 @@ func (h *BasicAuthGuard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	claims := map[string]string{
+	ctx := context.WithValue(r.Context(), consts.ContextKeyUsername, account.Username)
+
+	claims := jwt.MapClaims{
 		ClaimKeyUsername: account.Username,
 	}
 
-	token, err := h.signer.SignWithClaims(claims)
-	if err != nil {
-		util.RespondWithBasicAuth(w, "Restricted")
-		return
+	if h.setCookie != nil {
+		if err := h.setCookie(w, r, claims); err != nil {
+			util.RespondError(w, "Failed to set cookie", http.StatusInternalServerError)
+			return
+		}
 	}
 
-	cookie := &http.Cookie{
-		Name:  h.cookieKey,
-		Value: token,
-		Path:  "/",
-	}
-
-	http.SetCookie(w, cookie)
-
-	h.next.ServeHTTP(w, r)
+	h.next.ServeHTTP(w, r.WithContext(ctx))
 }

@@ -14,6 +14,7 @@ import (
 	"example.com/goecho/pkg/consts"
 	"example.com/goecho/pkg/signhelper"
 	"example.com/goecho/pkg/util"
+	"github.com/golang-jwt/jwt/v5"
 )
 
 type GithubOAuthGuardConfiguration struct {
@@ -21,9 +22,10 @@ type GithubOAuthGuardConfiguration struct {
 	ClientSecret    string
 	RedirectBase    string
 	RedirectPath    string
-	Signer          *signhelper.Signer
 	Scopes          []string
 	LoginPathSuffix string
+	SetCookie       func(w http.ResponseWriter, r *http.Request, claims jwt.MapClaims) error
+	Signer          signhelper.ISigner
 }
 
 type GithubOAuthGuard struct {
@@ -31,10 +33,11 @@ type GithubOAuthGuard struct {
 	clientSecret    string
 	redirectBase    string
 	redirectPath    string
-	signer          *signhelper.Signer
 	scopes          []string
 	loginPathSuffix string
 	next            http.Handler
+	signer          signhelper.ISigner
+	setCookie       func(w http.ResponseWriter, r *http.Request, claims jwt.MapClaims) error
 }
 
 type GithubAccessTokenResponse struct {
@@ -58,16 +61,17 @@ func NewGithubOAuthGuard(next http.Handler, config GithubOAuthGuardConfiguration
 		clientSecret:    config.ClientSecret,
 		redirectBase:    config.RedirectBase,
 		redirectPath:    config.RedirectPath,
-		signer:          config.Signer,
 		scopes:          config.Scopes,
 		loginPathSuffix: config.LoginPathSuffix,
 		next:            next,
+		setCookie:       config.SetCookie,
+		signer:          config.Signer,
 	}
 }
 
 func (h *GithubOAuthGuard) getOnetimeNonce() string {
 	now := time.Now().Unix()
-	claims := map[string]string{
+	claims := jwt.MapClaims{
 		"timestamp": strconv.FormatInt(now, 10),
 	}
 	token, err := h.signer.SignWithClaims(claims)
@@ -168,8 +172,21 @@ func (h *GithubOAuthGuard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 
 		ctx := context.WithValue(r.Context(), consts.ContextKeyGithubID, profileRespObj.ID)
-		ctx = context.WithValue(ctx, consts.ContextKeyGithubName, profileRespObj.Name)
+		ctx = context.WithValue(ctx, consts.ContextKeyUsername, profileRespObj.Login)
+		ctx = context.WithValue(ctx, consts.ContextKeyGithubName, profileRespObj.Login)
 		ctx = context.WithValue(ctx, consts.ContextKeyGithubEmail, profileRespObj.Email)
+
+		if h.setCookie != nil {
+			claims := jwt.MapClaims{
+				"username": profileRespObj.Login,
+				"gh_uname": profileRespObj.Login,
+				"gh_id":    profileRespObj.ID,
+			}
+			if err := h.setCookie(w, r, claims); err != nil {
+				util.RespondError(w, "Failed to set cookie", http.StatusInternalServerError)
+				return
+			}
+		}
 
 		h.next.ServeHTTP(w, r.WithContext(ctx))
 	} else {

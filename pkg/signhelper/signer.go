@@ -7,6 +7,11 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
+type ISigner interface {
+	SignWithClaims(claims jwt.MapClaims) (string, error)
+	VerifyForClaims(tokenString string) (jwt.MapClaims, error)
+}
+
 type Signer struct {
 	secret []byte
 }
@@ -15,7 +20,7 @@ func NewSigner(secret []byte) *Signer {
 	return &Signer{secret: secret}
 }
 
-func (s *Signer) SignWithClaims(claims map[string]string) (string, error) {
+func (s *Signer) SignWithClaims(claims jwt.MapClaims) (string, error) {
 	now := time.Now().Unix()
 	notAfter := now + 7*24*60*60
 	claimsObject := jwt.MapClaims{

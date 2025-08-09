@@ -11,6 +11,7 @@ import (
 	"example.com/goecho/pkg/signhelper"
 	"example.com/goecho/pkg/util"
 	"github.com/go-playground/validator/v10"
+	"github.com/golang-jwt/jwt/v5"
 )
 
 // use a single instance of Validate, it caches struct info
@@ -40,6 +41,18 @@ func main() {
 
 	validate = validator.New(validator.WithRequiredStructEnabled())
 	signer := signhelper.NewSigner([]byte(adminSecret))
+	doSetCookie := func(w http.ResponseWriter, r *http.Request, claims jwt.MapClaims) error {
+		token, err := signer.SignWithClaims(claims)
+		if err != nil {
+			return err
+		}
+		http.SetCookie(w, &http.Cookie{
+			Name:  consts.CookieKeyToken,
+			Value: token,
+			Path:  "/",
+		})
+		return nil
+	}
 
 	commentManager := comment.NewCommentManager()
 	var commentHandler http.Handler
@@ -73,8 +86,7 @@ func main() {
 	basicAuthHandler = redirect.NewRedirectHandler(basicAuthHandler, redirConf)
 	basicAuthHandler = auth.NewBasicAuthGuard(basicAuthHandler, auth.BasicAuthGuardConfiguration{
 		AccountsManager: accountsManager,
-		Signer:          signer,
-		CookieKey:       consts.CookieKeyToken,
+		SetCookie:       doSetCookie,
 	})
 	http.Handle("/auth/basic", basicAuthHandler)
 
@@ -87,6 +99,8 @@ func main() {
 		RedirectBase: githubRedirectBase,
 		RedirectPath: githubRedirectPath,
 		Scopes:       githubScopes,
+		SetCookie:    doSetCookie,
+		Signer:       signer,
 	})
 	http.Handle("/auth/oauth/github", githubLoginHandler)
 
