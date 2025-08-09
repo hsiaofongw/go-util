@@ -9,6 +9,7 @@ import (
 	"example.com/goecho/pkg/guard"
 	"example.com/goecho/pkg/redirect"
 	"example.com/goecho/pkg/signhelper"
+	"example.com/goecho/pkg/util"
 	"github.com/go-playground/validator/v10"
 )
 
@@ -28,12 +29,14 @@ const githubLoginPathSuffix = "/login/oauth/authorize"
 var defaultRedirectURL = "http://localhost:8083/auth/whoami"
 
 var validOrigins []string
+var validHostPorts []string
 
 var githubScopes []string
 
 func main() {
 	githubScopes = []string{"read:user", "user:email"}
 	validOrigins = []string{"http://127.0.0.1:8083", "http://localhost:8083"}
+	validHostPorts = []string{"127.0.0.1:8083", "localhost:8083"}
 
 	validate = validator.New(validator.WithRequiredStructEnabled())
 	signer := signhelper.NewSigner([]byte(adminSecret))
@@ -55,13 +58,20 @@ func main() {
 
 	var basicAuthHandler http.Handler
 	basicAuthHandler = whoAmIHandler
-	redirConf := redirect.RedirectHandlerConfiguration{
-		RedirectUrl: &defaultRedirectURL,
-		GetValidRedirectURL: func(r *http.Request) *string {
+	redirExtractor := func(r *http.Request) *string {
+		redir := r.URL.Query().Get("redir")
+		if redir == "" {
 			return nil
-		},
+		}
+
+		return &redir
 	}
-	basicAuthHandler = redirect.NewRedirectHandler(redirConf, basicAuthHandler)
+
+	redirConf := redirect.RedirectHandlerConfiguration{
+		RedirectUrl:         &defaultRedirectURL,
+		GetValidRedirectURL: util.RedirectURLCheck(validOrigins, validHostPorts, redirExtractor),
+	}
+	basicAuthHandler = redirect.NewRedirectHandler(basicAuthHandler, redirConf)
 	basicAuthHandler = auth.NewBasicAuthGuard(basicAuthHandler, auth.BasicAuthGuardConfiguration{
 		AccountsManager: accountsManager,
 		Signer:          signer,
@@ -71,7 +81,7 @@ func main() {
 
 	var githubLoginHandler http.Handler
 	githubLoginHandler = whoAmIHandler
-	githubLoginHandler = redirect.NewRedirectHandler(redirConf, githubLoginHandler)
+	githubLoginHandler = redirect.NewRedirectHandler(githubLoginHandler, redirConf)
 	githubLoginHandler = guard.NewGithubOAuthGuard(githubLoginHandler, guard.GithubOAuthGuardConfiguration{
 		ClientID:     githubClientID,
 		ClientSecret: githubClientSecret,

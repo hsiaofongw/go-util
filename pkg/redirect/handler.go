@@ -1,6 +1,10 @@
 package redirect
 
-import "net/http"
+import (
+	"net/http"
+
+	"example.com/goecho/pkg/util"
+)
 
 type RedirectHandler struct {
 	next                http.Handler
@@ -13,7 +17,7 @@ type RedirectHandlerConfiguration struct {
 	GetValidRedirectURL func(r *http.Request) *string
 }
 
-func NewRedirectHandler(config RedirectHandlerConfiguration, next http.Handler) *RedirectHandler {
+func NewRedirectHandler(next http.Handler, config RedirectHandlerConfiguration) *RedirectHandler {
 	return &RedirectHandler{next: next, redirectUrl: config.RedirectUrl, getValidRedirectURL: config.GetValidRedirectURL}
 }
 
@@ -22,9 +26,12 @@ func (h *RedirectHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if h.redirectUrl != nil {
 		redirectUrl = *h.redirectUrl
 	} else if h.getValidRedirectURL != nil {
-		if redirUrlMaybe := h.getValidRedirectURL(r); redirUrlMaybe != nil {
-			redirectUrl = *redirUrlMaybe
+		redirUrlMaybe := h.getValidRedirectURL(r)
+		if redirUrlMaybe == nil {
+			util.RespondError(w, "Invalid redirect URL", http.StatusBadRequest)
+			return
 		}
+		redirectUrl = *redirUrlMaybe
 	}
 
 	if redirectUrl == "" {
