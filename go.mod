@@ -1,4 +1,4 @@
-module example.com/go-auth
+module example.com/go-util
 
 go 1.21
 

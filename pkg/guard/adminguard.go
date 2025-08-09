@@ -3,8 +3,8 @@ package guard
 import (
 	"net/http"
 
-	"example.com/go-auth/pkg/consts"
-	"example.com/go-auth/pkg/util"
+	"example.com/go-util/pkg/consts"
+	"example.com/go-util/pkg/util"
 )
 
 type AdminGuard struct {

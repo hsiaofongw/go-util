@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"example.com/go-auth/pkg/consts"
-	"example.com/go-auth/pkg/signhelper"
+	"example.com/go-util/pkg/consts"
+	"example.com/go-util/pkg/signhelper"
 )
 
 type SessionExtractHandler struct {

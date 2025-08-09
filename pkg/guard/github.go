@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"example.com/go-auth/pkg/consts"
-	"example.com/go-auth/pkg/signhelper"
-	"example.com/go-auth/pkg/util"
+	"example.com/go-util/pkg/consts"
+	"example.com/go-util/pkg/signhelper"
+	"example.com/go-util/pkg/util"
 	"github.com/golang-jwt/jwt/v5"
 )
 
