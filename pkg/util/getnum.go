@@ -13,3 +13,24 @@ func GetNum(s string) *int {
 	}
 	return nil
 }
+
+func GetNumWithDefaultInt(num *int, defaultVal int) int {
+	if num == nil {
+		return defaultVal
+	}
+	return *num
+}
+
+func GetNumWithDefaultInt64(num *int64, defaultVal int64) int64 {
+	if num == nil {
+		return defaultVal
+	}
+	return *num
+}
+
+func GetArrayWithDefaultString(arr []string, defaultVal []string) []string {
+	if arr == nil || len(arr) == 0 {
+		return defaultVal
+	}
+	return arr
+}
